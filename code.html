@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Dynamic Coin Transfer</title>
+    <style>
+        /* Using #111 and #000 for maximum contrast */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            background: #f8f9fa;
+            padding: 20px;
+            color: #111;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        h2 {
+            color: #000;
+            font-weight: 800;
+        }
+
+        .setup-zone {
+            margin-bottom: 20px;
+            padding: 20px;
+            border-bottom: 2px solid #eee;
+            color: #000;
+            font-weight: 600;
+        }
+
+        .piles {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .pile {
+            width: 140px;
+            min-height: 180px;
+            border: 2px solid #333;
+            border-radius: 12px;
+            padding: 10px;
+            background: #fff;
+            color: #000;
+        }
+
+        .pile strong {
+            font-size: 1.2em;
+            color: #000;
+        }
+
+        .coin-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 4px;
+            justify-items: center;
+            margin-top: 10px;
+        }
+
+        .coin {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            border: 1.5px solid #000;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 15px;
+            font-weight: 800;
+            cursor: pointer;
+            border: 2px solid #000;
+            border-radius: 6px;
+            transition: 0.2s;
+            margin: 5px;
+        }
+
+        #nextBtn {
+            background: #007bff;
+            color: white;
+            border: none;
+        }
+
+        #nextBtn:hover {
+            background: #0056b3;
+        }
+
+        #resetBtn {
+            background: #333;
+            color: white;
+        }
+
+        #nextBtn:disabled {
+            background: #ccc;
+            border: none;
+            color: #666;
+            cursor: not-allowed;
+        }
+
+        .status-box {
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            color: #000;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        input {
+            padding: 8px;
+            width: 70px;
+            border: 2px solid #000;
+            border-radius: 4px;
+            font-size: 16px;
+            font-weight: bold;
+            color: #000;
+        }
+
+        label {
+            color: #000;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h2>Dynamic Coin Transfer Simulation</h2>
+
+        <div id="setup" class="setup-zone">
+            <label>Number of People: </label>
+            <input type="number" id="peopleCount" value="3" min="2" max="8">
+            <button onclick="initGame()" style="background: #28a745; color: white; border: none;">Start Simulation</button>
+            <p id="calcNote" style="font-size: 0.9em; color: #000; margin-top: 10px;"></p>
+        </div>
+
+        <div class="status-box" id="status">Enter the number of people to begin.</div>
+
+        <div class="piles" id="pilesContainer"></div>
+
+        <div id="controls" style="display:none;">
+            <button id="nextBtn" onclick="nextStep()">Execute Next Transfer</button>
+            <button id="resetBtn" onclick="resetGame()">Full Reset</button>
+        </div>
+    </div>
+
+    <script>
+        let players = [];
+    let step = 0;
+    let numPeople = 0;
+    // Bold, distinct colors
+    const colors = ['#e6194B', '#3cb44b', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6', '#000075'];
+
+    function initGame() {
+        numPeople = parseInt(document.getElementById('peopleCount').value);
+        if (numPeople < 2) return alert("Please enter at least 2 people.");
+        
+        let startingCoins = Math.pow(2, numPeople);
+        document.getElementById('calcNote').innerText = `Starting with ${startingCoins} coins each (2^${numPeople})`;
+        
+        players = [];
+        for (let i = 0; i < numPeople; i++) {
+            players.push({
+                name: String.fromCharCode(65 + i),
+                coins: Array(startingCoins).fill(colors[i % colors.length])
+            });
+        }
+        
+        step = 0;
+        document.getElementById('setup').style.display = 'none';
+        document.getElementById('controls').style.display = 'block';
+        document.getElementById('nextBtn').disabled = false;
+        render();
+        updateStatus(`Initial State: Everyone has ${startingCoins} coins.`);
+    }
+
+    function render() {
+        const container = document.getElementById('pilesContainer');
+        container.innerHTML = '';
+        
+        players.forEach((p) => {
+            const pileDiv = document.createElement('div');
+            pileDiv.className = 'pile';
+            pileDiv.innerHTML = `<strong>Person ${p.name}</strong><br><span style="font-weight:bold;">${p.coins.length} coins</span><hr style="border:1px solid #333">`;
+            
+            const grid = document.createElement('div');
+            grid.className = 'coin-grid';
+            
+            p.coins.forEach(color => {
+                const c = document.createElement('div');
+                c.className = 'coin';
+                c.style.backgroundColor = color;
+                grid.appendChild(c);
+            });
+            
+            pileDiv.appendChild(grid);
+            container.appendChild(pileDiv);
+        });
+    }
+
+    function moveProportionalHalf(fromIdx, toIdx) {
+        let fromPlayer = players[fromIdx];
+        
+        let inventory = {};
+        fromPlayer.coins.forEach(c => inventory[c] = (inventory[c] || 0) + 1);
+        
+        let newFrom = [];
+        let toMove = [];
+        
+        Object.keys(inventory).sort().forEach(color => {
+            let count = inventory[color];
+            let half = Math.floor(count / 2); 
+            let remain = count - half;
+            
+            for(let i=0; i<remain; i++) newFrom.push(color);
+            for(let i=0; i<half; i++) toMove.push(color);
+        });
+        
+        players[fromIdx].coins = newFrom;
+        players[toIdx].coins.push(...toMove);
+    }
+
+    function nextStep() {
+        if (step >= numPeople) return;
+
+        let giverIdx = step;
+        let receiverIdx = (step + 1) % numPeople;
+        
+        let giverName = players[giverIdx].name;
+        let receiverName = players[receiverIdx].name;
+        
+        moveProportionalHalf(giverIdx, receiverIdx);
+        
+        step++;
+        render();
+        updateStatus(`Step ${step}: ${giverName} gave half of each color to ${receiverName}.`);
+        
+        if (step === numPeople) {
+            document.getElementById('nextBtn').disabled = true;
+            updateStatus("Simulation Complete!");
+        }
+    }
+
+    function updateStatus(msg) {
+        document.getElementById('status').innerText = msg;
+    }
+
+    function resetGame() {
+        document.getElementById('setup').style.display = 'block';
+        document.getElementById('controls').style.display = 'none';
+        document.getElementById('pilesContainer').innerHTML = '';
+        document.getElementById('calcNote').innerText = '';
+        updateStatus("Enter the number of people to begin.");
+    }
+    </script>
+</body>
+
+</html>
